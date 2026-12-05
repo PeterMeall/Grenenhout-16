@@ -9,7 +9,7 @@ import * as fb from "./fb.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 export const COLLECTIONS = [
-  "members", "lists", "jobs", "bins", "meters", "manual", "rooms",
+  "members", "lists", "jobs", "bins", "meters", "manual", "rooms", "neighbours",
   "fixedCosts", "spendCats", "spends", "events",
   // from the moving days, shown read-only in the archive
   "invRooms", "expenses"

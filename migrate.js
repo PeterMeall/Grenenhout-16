@@ -62,7 +62,6 @@ const MANUAL = [
   ["Where is…", "Heat pump and its manual"],
   ["Home info", "Wi-Fi for guests"],
   ["Home info", "Parking spot and shared parking court"],
-  ["Contacts", "Neighbours"],
   ["Contacts", "Heat pump installer or service company"],
   ["Contacts", "Builder or developer (warranty)"],
   ["Contacts", "Power or water outage numbers"],

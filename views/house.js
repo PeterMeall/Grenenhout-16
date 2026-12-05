@@ -4,6 +4,8 @@ import { openSheet, resizeImage } from "../sheet.js";
 import { ROOM_PHOTOS, PLANS } from "../assets-data.js";
 
 const PHOTOS_ALBUM_URL = "https://photos.icloud.com/shared/album/0679GjzNsTuc5ZxbU4BYimLaw";
+const HOME_STREET = "Grenenhout";
+const HOME_NUMBER = "16";
 const MANUAL_CATS = ["Where is…", "Home info", "Contacts", "Appliances", "Paint and materials", "Other"];
 
 let sub = "manual";
@@ -13,8 +15,8 @@ let openArchive = {};
 export function setSub(s) { if (s) sub = s; }
 
 function segHtml() {
-  const items = [["manual", "Manual"], ["wishlist", "Wishlist"], ["plans", "Plans"], ["archive", "Archive"]];
-  return '<div class="seg">' + items.map((i) =>
+  const items = [["manual", "Manual"], ["neighbours", "Neighbours"], ["wishlist", "Wishlist"], ["plans", "Plans"], ["archive", "Archive"]];
+  return '<div class="seg scroll">' + items.map((i) =>
     '<button type="button" class="seg-btn' + (sub === i[0] ? " active" : "") + '" data-act="house-sub" data-sub="' + i[0] + '">' + i[1] + "</button>").join("") + "</div>";
 }
 
@@ -68,6 +70,68 @@ function editManual(e) {
       } else patch("manual", e.id, data);
     },
     onDelete: isNew ? null : () => remove("manual", e.id)
+  });
+}
+
+// ---------- neighbours ----------
+
+function houseKey(n) {
+  const m = String(n.number || "").trim().match(/^(\d+)\s*(.*)$/);
+  return m ? [Number(m[1]), m[2].toLowerCase()] : [99999, String(n.number || "").toLowerCase()];
+}
+
+function compareHouses(a, b) {
+  const ka = houseKey(a), kb = houseKey(b);
+  return ka[0] - kb[0] || (ka[1] < kb[1] ? -1 : ka[1] > kb[1] ? 1 : 0);
+}
+
+function neighboursHtml() {
+  const streets = {};
+  state.neighbours.forEach((n) => {
+    const st = (n.street || HOME_STREET).trim() || HOME_STREET;
+    (streets[st] = streets[st] || []).push(n);
+  });
+  streets[HOME_STREET] = streets[HOME_STREET] || [];
+  const names = Object.keys(streets).sort((a, b) => (a === HOME_STREET ? -1 : b === HOME_STREET ? 1 : a.localeCompare(b)));
+  const row = (n) => {
+    const phone = String(n.phone || "").replace(/[^\d+]/g, "");
+    return '<li class="row">' +
+      '<span class="house-no">' + esc(n.number) + "</span>" +
+      '<button type="button" class="row-main" data-act="nb-edit" data-id="' + n.id + '">' +
+      '<span class="row-title">' + esc(n.names || "Names still to find out") + "</span>" +
+      (n.note ? '<span class="row-sub">' + esc(n.note) + "</span>" : "") + "</button>" +
+      (phone ? '<a class="icon-btn" href="tel:' + esc(phone) + '" aria-label="Call ' + esc(n.names || n.number) + '">☎</a>' : "") +
+      "</li>";
+  };
+  const us = '<li class="row us"><span class="house-no">' + HOME_NUMBER + '</span><span class="row-main"><span class="row-title">You</span></span></li>';
+  return '<p class="muted small">Who lives where, so you can put a name to a face. Only the two of you can see this.</p>' +
+    names.map((st) => {
+      const list = streets[st].slice();
+      if (st === HOME_STREET) list.push({ number: HOME_NUMBER, isUs: true });
+      list.sort(compareHouses);
+      return '<section class="card"><div class="card-title small-title">' + esc(st) + '</div><ul class="rows">' +
+        list.map((n) => (n.isUs ? us : row(n))).join("") + "</ul></section>";
+    }).join("") +
+    '<button type="button" class="btn btn-primary wide" data-act="nb-add">+ Add a neighbour</button>';
+}
+
+function editNeighbour(n) {
+  const isNew = !n;
+  n = n || {};
+  openSheet({
+    title: isNew ? "Add a neighbour" : (n.street || HOME_STREET) + " " + n.number,
+    fields: [
+      { name: "number", label: "House number", value: n.number || "", required: true, placeholder: "e.g. 14 or 18a" },
+      { name: "street", label: "Street", value: n.street || HOME_STREET },
+      { name: "names", label: "Names", value: n.names || "", placeholder: "e.g. Sanne and Mark" },
+      { name: "note", label: "Notes", type: "textarea", rows: 3, value: n.note || "", placeholder: "Kids, pets, what they do, has a spare key…" },
+      { name: "phone", label: "Phone (optional)", value: n.phone || "" }
+    ],
+    onSave: (v) => {
+      const data = { number: v.number, street: v.street || HOME_STREET, names: v.names, note: v.note, phone: v.phone };
+      if (isNew) add("neighbours", data); else patch("neighbours", n.id, data);
+    },
+    onDelete: isNew ? null : () => remove("neighbours", n.id)
   });
 }
 
@@ -200,7 +264,7 @@ function archiveHtml() {
 }
 
 export function render() {
-  const body = sub === "wishlist" ? wishlistHtml() : sub === "plans" ? plansHtml() : sub === "archive" ? archiveHtml() : manualHtml();
+  const body = sub === "neighbours" ? neighboursHtml() : sub === "wishlist" ? wishlistHtml() : sub === "plans" ? plansHtml() : sub === "archive" ? archiveHtml() : manualHtml();
   return '<header class="page-head"><h1>House</h1></header>' + segHtml() + '<div class="stack">' + body + "</div>";
 }
 
@@ -216,6 +280,8 @@ export const actions = {
   "house-sub": (d) => { sub = d.sub; },
   "manual-open": (d) => { const e = state.manual.find((x) => x.id === d.id); if (e) viewManual(e); },
   "manual-add": () => editManual(null),
+  "nb-add": () => editNeighbour(null),
+  "nb-edit": (d) => { const n = state.neighbours.find((x) => x.id === d.id); if (n) editNeighbour(n); },
   "room-add": () => editRoom(null),
   "room-edit": (d) => { const r = state.rooms.find((x) => x.id === d.id); if (r) editRoom(r); },
   "wish-add": (d) => { const r = state.rooms.find((x) => x.id === d.room); if (r) editWish(r, null); },

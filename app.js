@@ -101,6 +101,8 @@ function render(scrollTop) {
 }
 
 function renderNamePrompt() {
+  // Already showing: leave it alone so updates don't wipe what's being typed.
+  if (document.getElementById("name-input")) return;
   viewEl.innerHTML = '<div class="centre-card card">' +
     '<h1>Welcome home</h1><p class="muted">What should the app call you? Your name shows next to things you add and jobs you do.</p>' +
     '<form data-form="set-name" class="stack-form"><input id="name-input" type="text" name="name" placeholder="Your first name" autocomplete="given-name" required>' +
