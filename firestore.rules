@@ -2,11 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Only the two of you. Replace the two placeholders with your user IDs
-    // (Firebase console → Authentication → Users → "User UID" column).
+    // Only the two of you (Peter, then Arjen). User IDs are from
+    // Firebase console → Authentication → Users.
     function isHousehold() {
       return request.auth != null
-        && request.auth.uid in ['PETER_UID_HERE', 'ARJEN_UID_HERE'];
+        && request.auth.uid in ['dj7NGHw8kpPWrrwgmxxH7epngSC3', 'e9ZNxOvrDuURHWPtQtXEvzotvaO2'];
     }
 
     match /{document=**} {
