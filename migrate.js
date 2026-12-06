@@ -15,28 +15,6 @@ import { todayStr, addDays, newId } from "./util.js";
 
 export const KEYS_DATE_DEFAULT = "2026-12-01";
 
-// [title, category, every, unit, first due in N days, who, countFromDue]
-const JOBS = [
-  ["Test the smoke alarms", "maintenance", 1, "month", 10, "anyone", false],
-  ["Clean the dishwasher filter", "maintenance", 1, "month", 14, "anyone", false],
-  ["Hot wash and clean the washing machine drawer", "maintenance", 1, "month", 21, "anyone", false],
-  ["Clean the fridge", "chore", 1, "month", 18, "alternate", false],
-  ["Clean or replace the ventilation filters", "maintenance", 6, "month", 30, "anyone", false],
-  ["Book the heat pump service", "maintenance", 1, "year", 60, "anyone", false],
-  ["Trim the hedges and boundary planting", "maintenance", 6, "month", 120, "anyone", false],
-  ["Clear the gutters and roof drains", "maintenance", 1, "year", 300, "anyone", false],
-  ["Check the solar panels are producing", "maintenance", 3, "month", 45, "anyone", false],
-  ["Clean the bathroom", "chore", 1, "week", 3, "alternate", false],
-  ["Hoover and mop downstairs", "chore", 1, "week", 4, "alternate", false],
-  ["Change the bed sheets", "chore", 2, "week", 6, "alternate", false],
-  ["Request a voorlopige aanslag for the mortgage interest", "admin", 1, "year", 30, "anyone", true],
-  ["Download the mortgage annual statement (jaaroverzicht)", "admin", 1, "year", 74, "anyone", true],
-  ["Check the WOZ value and municipal tax bill", "admin", 1, "year", 87, "anyone", true],
-  ["File the income tax return (deadline 1 May)", "admin", 1, "year", 119, "anyone", true],
-  ["Review home and contents insurance", "admin", 1, "year", 330, "anyone", true],
-  ["Review the energy contract", "admin", 1, "year", 330, "anyone", true]
-];
-
 // [name, category, frequency]
 const FIXED_COSTS = [
   ["Mortgage", "Housing", "monthly"],
@@ -69,7 +47,7 @@ const MANUAL = [
   ["Paint and materials", "Paint colours per room"]
 ];
 
-export async function runMigration() {
+async function migrateToV2() {
   const metaRef = fb.doc(db, "meta", "app");
   let claimed = false;
   try {
@@ -114,13 +92,6 @@ export async function runMigration() {
     set("lists", "groceries", { name: "Groceries", order: minOrder - 1, entries: {}, recent: [] });
   }
 
-  JOBS.forEach((j, i) => {
-    set("jobs", "seed-job-" + i, {
-      title: j[0], category: j[1], every: j[2], unit: j[3],
-      nextDue: addDays(today, j[4]), who: j[5], fromDue: j[6],
-      notes: "", history: [], createdAt: Date.now()
-    });
-  });
   FIXED_COSTS.forEach((f, i) => {
     set("fixedCosts", "seed-fixed-" + i, {
       name: f[0], category: f[1], frequency: f[2], amount: 0, estimate: true, note: "", order: i
@@ -136,4 +107,34 @@ export async function runMigration() {
 
   await Promise.all(writes).catch((err) => console.error("migration writes", err));
   return true;
+}
+
+// Version 3: you'd rather add your own jobs, so the starter jobs are
+// removed. Jobs you've added yourselves are left alone.
+async function migrateToV3() {
+  const metaRef = fb.doc(db, "meta", "app");
+  let claimed = false;
+  try {
+    claimed = await fb.runTransaction(db, async (t) => {
+      const snap = await t.get(metaRef);
+      if (!snap.exists() || (snap.data().version || 0) !== 2) return false;
+      t.set(metaRef, { version: 3, migratedAt: Date.now() }, { merge: true });
+      return true;
+    });
+  } catch (err) {
+    console.warn("migration v3 not run", err);
+    return false;
+  }
+  if (!claimed) return false;
+  const jobs = await fb.getDocs(fb.collection(db, "jobs"));
+  await Promise.all(jobs.docs.filter((d) => d.id.indexOf("seed-job-") === 0)
+    .map((d) => fb.deleteDoc(fb.doc(db, "jobs", d.id))))
+    .catch((err) => console.error("migration v3 writes", err));
+  return true;
+}
+
+export async function runMigration() {
+  const a = await migrateToV2();
+  const b = await migrateToV3();
+  return a || b;
 }
