@@ -38,6 +38,10 @@ input, select, textarea{ font:inherit; color:var(--ink); }
 .wrap{
   max-width:680px; margin:0 auto;
   padding:0 1rem calc(var(--tabbar-h) + 2rem + env(safe-area-inset-bottom));
+  /* Every tab at least a full screen tall, so a short page (like a short
+     shopping list) doesn't make iOS shift the screen when you switch to it. */
+  min-height:100vh;
+  min-height:100lvh;
 }
 
 /* ---------- headings ---------- */
